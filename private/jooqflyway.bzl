@@ -55,27 +55,38 @@ def jooqflyway(
         deps = [
             artifact("org.jooq:jooq"),
         ],
+        tags = [],
         **kwargs):
+    """Generate jooq code from a set of flyway mirgartions.
+
+    Creates a test container using the passed `docker_image` (or a default one),
+    connects to it as `db_type`, runs the migrations in `migration_jar` using
+    flyway, and uses jOOQ to generate java code from the migrated database
+    instance and `codegen_xml`.
+
+    The generated sources are compiled as a `java_library` and all `java_library`
+    args are passed to it.
+
+    Args:
+      name: name of the target.
+      migration_jar: a jar to be added to the classpath of the code generator and used to run flyway migrations.
+      jooq_config: a jOOQ [configuration xml](https://www.jooq.org/doc/latest/manual/code-generation/codegen-configuration/) that configures jOOQ.
+      db_type: the type of DB. Must be one of: `postgres`, `mariadb`, `mysql`, `sqlite`, `provided`.
+        `provided` runs migrations and codegen against a database described by `jooq_config`,
+        reached over the network.
+      flyway_config: a flwyway [config file](https://documentation.red-gate.com/fd/configuration-277578842.html)
+      docker_image: a docker url to use instead of a default image.
+      deps: dependencies of the generated code. If not specified will be `[artifact("org.jooq:jooq")]`
+      tags: additional tags for the code generation target. `requires-network` is added
+        automatically when db_type is `provided`, since the codegen action must reach
+        a database over the network.
+      **kwargs: additional arguments for the generated `java_library` target.
     """
-            Generate jooq code from a set of flyway mirgartions.
 
-            Creates a test container using the passed `docker_image` (or a default one),
-            connects to it as `db_type`, runs the migrations in `migration_jar` using
-            flyway, and uses jOOQ to generate java code from the migrated database
-            instance and `codegen_xml`.
-
-            The generated sources are compiled as a `java_library` and all `java_library`
-            args are passed to it.
-
-            Args:
-              name: name of the target.
-              migration_jar: a jar to be added to the classpath of the code generator and used to run flyway migrations.
-              jooq_config: a jOOQ [configuration xml](https://www.jooq.org/doc/latest/manual/code-generation/codegen-configuration/) that configures jOOQ.
-              db_type: the type of DB. Must be one of: `postgres`, `mariadb`, `mysql`, `sqlite`, `provided`
-              flyway_config: a flwyway [config file](https://documentation.red-gate.com/fd/configuration-277578842.html)
-              docker_image: a docker url to use instead of a default image.
-              deps: dependencies of the generated code. If not specified will be `[artifact("org.jooq:jooq")]`
-    """
+    # The "provided" db_type runs flyway and jOOQ against an external database over the
+    # network, so the codegen action cannot run under a network-blocking sandbox.
+    if db_type == "provided" and "requires-network" not in tags:
+        tags = tags + ["requires-network"]
 
     # generate a binary target with the migration jar added to the class path
     java_binary(
@@ -96,6 +107,7 @@ def jooqflyway(
         db_type = db_type,
         docker_image = docker_image,
         flyway_config = flyway_config,
+        tags = tags,
     )
 
     java_library(
